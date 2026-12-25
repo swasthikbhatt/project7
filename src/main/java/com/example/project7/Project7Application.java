@@ -10,5 +10,4 @@ public class Project7Application
 	{
 		SpringApplication.run(Project7Application.class, args);
 	}
-
 }
