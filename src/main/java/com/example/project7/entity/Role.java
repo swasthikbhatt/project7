@@ -20,6 +20,8 @@ public class Role
     @Column(name = "role_name", nullable = false, unique = true) // Prefix: store names as ROLE_ADMIN, so hasRole("ADMIN") matches. did not get it
     private String name; // e.g. ROLE_USER, ROLE_ADMIN
 
+    /* Our getAuthorities() returns role.getName() unchanged.
+       If the database held just ADMIN, hasRole("ADMIN") would look for ROLE_ADMIN, not find it, and return 403 Forbidden. Your addPrefix() method prevents that by turning admin into ROLE_ADMIN before saving. */
     @PrePersist
     @PreUpdate
     private void addPrefix()

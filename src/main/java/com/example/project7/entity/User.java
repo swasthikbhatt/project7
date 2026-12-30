@@ -14,8 +14,8 @@ import java.util.Set;
 /* Encryption is two-way: data can be decrypted with a key
    Using the same key for both directions is only symmetric encryption. Asymmetric encryption uses a public key to encrypt and a private key to decrypt. Both are reversible.
 
-   But do we need to know the actual password? No need
-   We never need the original password back, so we don't encrypt it.
+   But do we need to know the actual raw password? No need
+   We never need the original raw password back, so we don't encrypt it.
    We hash it (one-way). At login, the typed password is checked against the stored hash. In Spring Security, BCrypt does this:
    @Bean public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
@@ -51,17 +51,17 @@ public class User implements UserDetails // so Spring Security can use your enti
     private String password;
 
     /*
-    +-----------------------+------------------------+--------------------------+-----------------------------+
-    | Field                 | Question it answers    | Example when false       | Exception                   |
-    +-----------------------+------------------------+--------------------------+-----------------------------+
-    | accountNonExpired     | Is account valid?      | Course access ended      | AccountExpiredException     |
-    +-----------------------+------------------------+--------------------------+-----------------------------+
-    | accountNonLocked      | Is account unlocked?   | 5 wrong passwords        | LockedException             |
-    +-----------------------+------------------------+--------------------------+-----------------------------+
-    | credentialsNonExpired | Is password fresh?     | 90-day password expired  | CredentialsExpiredException |
-    +-----------------------+------------------------+--------------------------+-----------------------------+
-    | enabled               | Is account on?         | Banned / not verified    | DisabledException           |
-    +-----------------------+------------------------+--------------------------+-----------------------------+
+    +-----------------------+------------------------+----------------------------------+-----------------------------+
+    | Field                 | Question it answers    | Example when false               | Exception                   |
+    +-----------------------+------------------------+----------------------------------+-----------------------------+
+    | accountNonExpired     | Is account valid?      | Course subscription access ended | AccountExpiredException     |
+    +-----------------------+------------------------+----------------------------------+-----------------------------+
+    | accountNonLocked      | Is account unlocked?   | 5 wrong passwords                | LockedException             |
+    +-----------------------+------------------------+----------------------------------+-----------------------------+
+    | credentialsNonExpired | Is password fresh?     | 90-day password expired          | CredentialsExpiredException |
+    +-----------------------+------------------------+----------------------------------+-----------------------------+
+    | enabled               | Is account on?         | Banned / not verified            | DisabledException           |
+    +-----------------------+------------------------+----------------------------------+-----------------------------+
      */
     @Builder.Default
     @Column(name = "account_non_expired")
@@ -104,14 +104,28 @@ public class User implements UserDetails // so Spring Security can use your enti
        Yes, you can, and the database gets the same user_roles table either way. We put it on User because of how you use it:
        at login, Spring Security has a user and needs that user's roles, so user.getRoles() is the natural direction.
        If @ManyToMany were only on Role (as role.getUsers()), User would have no roles field, and getAuthorities() would need a separate repository query.
+
+        +-------------+------------------+----------------+-------------------------+
+        | Column Name | References       | Key            | FK Constraint Name      |
+        +-------------+------------------+----------------+-------------------------+
+        | user_id     | User entity's ID | FK, part of PK | user_roles_user_id_fk   |
+        +-------------+------------------+----------------+-------------------------+
+        | role_id     | Role entity's ID | FK, part of PK | user_roles_role_id_fk   |
+        +-------------+------------------+----------------+-------------------------+
      */
     @Builder.Default
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
-            name = "user_roles_join_table", // This is the join table with 2 foreign key user_id and role_id and one composite key as (user_id, role_id).
+            name = "user_roles_join_table", // This is the join table with 2 foreign key user_id and role_id and one composite primary key as (user_id, role_id).
             schema = "user_data",
-            joinColumns = @JoinColumn(name = "user_id"),
-            inverseJoinColumns = @JoinColumn(name = "role_id"))
+            joinColumns = @JoinColumn(
+                    name = "user_id_composite_key", // column in join table
+                    referencedColumnName = "user_id", // column in users table
+                    foreignKey = @ForeignKey(name = "user_roles_join_table_user_id_fk")),
+            inverseJoinColumns = @JoinColumn(
+                    name = "role_id_composite_key", // column in join table
+                    referencedColumnName = "role_id", // column in roles table
+                    foreignKey = @ForeignKey(name = "user_roles_join_table_role_id_fk")))
     private Set<Role> roles = new HashSet<>();
 
     // ROLES is like ADMIN, USER
