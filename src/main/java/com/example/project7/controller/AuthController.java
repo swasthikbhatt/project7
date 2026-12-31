@@ -10,6 +10,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
+// Stateless: the server keeps no login session.
+// A browser may still cache the Basic Auth password and resend it automatically.
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("api")
@@ -143,4 +145,25 @@ public class AuthController
         authService.changePassword(authentication.getName(), request);
         return Map.of("message", "Password changed successfully");
     }
+
+    /*
+    STATELESS controls only the server, not your browser.
+    1st time:  you type the password in the popup
+               Server checks it → replies → forgets you
+               Browser KEEPS the password
+
+    Next time: Browser sends the password by itself
+               Server checks it again, as if new → Hello admin
+    So the server did ask for proof. Your browser answered silently, without showing you the popup.
+
+    HTTP Basic has no real logout. The server remembers nothing, so only the client can forget your password.
+    Where	            How to "log out"
+    Incognito window	Close all Incognito windows
+    Normal browser	    Quit the browser completely
+    Postman	            Set Authorization to No Auth
+    curl	            Leave out -u
+
+    A /logout URL won't help here: the browser would keep the password and send it again.
+    Tip: while testing, use an Incognito window, so closing it logs you out.
+     */
 }

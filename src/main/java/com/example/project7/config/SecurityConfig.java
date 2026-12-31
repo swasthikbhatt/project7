@@ -3,6 +3,7 @@ package com.example.project7.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -87,17 +88,66 @@ public class SecurityConfig
         For your project now: keep it off.
         Turning it on isn't just deleting csrf.disable(). Your POST and PUT requests would be rejected until the client also sends a CSRF token, and a stateless app needs extra setup to issue that token, usually in a cookie. Do that when you build a browser front end that needs it.
      */
+    /*
+        Client -> Tomcat -> Security Filter1 -> Security Filter2 -> Security Filter3 -> Dispactcher Servelt -> Controller
+        Client -> Tomcat -> Filter Chain -> Dispactcher Servelt -> Controller
+
+        Mainly there are 4 kind/types of filters:
+        Exploit Protection Filter (For CSRF attacks, etc)
+        Authentication Filters
+        Exception Handling Boundary Filters
+        Authorization Filters
+
+        But Tomcat knows only DelegatingFilterProxy(This is also a Filter)
+        This is like a if else ladder first it will go to first SecurityFilterChain then second then last like that.
+
+        Tomcat -> DelegatingFilterProxy
+                        -> SecurityFilterChain /api/**
+                        -> SecurityFilterChain /admin/**
+                        -> SecurityFilterChain /*
+     */
     @Bean
+    @Order(1) // Postman: /api/**
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception
     {
         http
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // It tells Spring Security: "Never remember a logged-in user between requests."
+                .securityMatcher("/api/**")           // only URLs starting with /api/
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // It tells Spring Security: "Never remember a logged-in user between requests." Means in instagram for every like or comment we have to attch the username and password.
                 .csrf(csrf -> csrf.disable()) // only for testing with Postman/curl
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/register", "/error").permitAll()
+                        .requestMatchers("/api/auth/register", "/error").permitAll() // Permit both URL /api/auth/register and /error, No authentication needed for this, Both URLs can be accessed without logging in.
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults());
+        return http.build();
+    }
+
+    @Bean
+    @Order(2) // Form Login for all other URLs i.e Browser: everything else
+    public SecurityFilterChain webChain(HttpSecurity http) throws Exception
+    {
+        /*
+        It means anyone can access /error without logging in.
+        /error is Spring Boot's built-in URL for showing error responses. You don't write it. When something fails, the request is passed to it internally:
+
+        POST /api/auth/register  (username already taken)
+           → your service throws 409
+           → Spring Boot forwards to /error
+           → /error builds the JSON response
+
+        Without permitAll(), /error itself would require login. For someone not logged in, such as a new user registering, the real error gets hidden:
+
+	    What the client sees
+        With permitAll()	409 "Username already taken" (with include-message=always)
+        Without it	401, or a redirect to the login page
+         */
+        http
+                // .securityMatcher("/web/**")           // only URLs starting with /web/, Remove the securityMatcher line. With it, this chain handles only /web/**, but the login and logout pages are at /login and /logout. No chain would handle them, so you'd get 404 again.
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/error").permitAll()
+                        .anyRequest().authenticated())
+                .formLogin(Customizer.withDefaults())  // gives /login
+                .logout(Customizer.withDefaults());    // gives /logout
         return http.build();
     }
 }
