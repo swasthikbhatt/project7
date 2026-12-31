@@ -46,6 +46,47 @@ public class SecurityConfig
     Can Spring Security create a session?	Yes, if some feature needs one	        No
     Is an existing session login used?	    Yes	                                    No
      */
+    /*
+        1. Register (once)
+        You send a username and password to POST /api/auth/register. The app hashes the password and saves the user with ROLE_USER. No login is needed.
+
+        2. Call a protected URL
+        You open GET /api/auth/me. The server asks, "Who are you?" The browser shows a popup, and you type your username and password.
+
+        3. The server checks
+        It finds the user, compares the password with the stored hash and checks the role. Then it replies and forgets you. That's stateless.
+
+        4. Call again
+        The server has forgotten you, so it needs the password again. You don't see a popup because the browser remembered it and sends it for you.
+        Server:   remembers nothing
+        Browser:  remembers your password and sends it every time
+
+        5. Where CSRF comes in
+        While the browser still remembers your password, you visit a bad website. That site tells your browser:
+        "Send a request to localhost:8081."
+        The browser may attach your password to it. The server sees a correct password and thinks you asked for it. That trick is CSRF.
+        It's like a helper who carries your ID card and shows it whenever he goes to the office. A stranger can't read the card, but can trick the helper into going there.
+
+        6. What this means for you now
+        You're learning on your own machine, using the browser only to read data and Postman for the rest. So keep csrf.disable() and carry on. You don't need to change anything.
+
+        Word	        Simple meaning
+        Stateless	    Server forgets you after each request
+        Basic Auth	    Username and password sent with every request
+        CSRF	        Another site makes your browser send a request as you
+
+        Turn CSRF protection on when a browser sends the login automatically and your app changes data.
+        Your app	                                                                    CSRF protection
+        Web pages with form login (session cookie)	                                    On
+        React or Angular front end using a cookie to log in (even if it holds a JWT)	On
+        Users log in through the browser's Basic Auth popup and can change data	        On
+        API used only by Postman, curl, a mobile app or another backend	                Off
+        Front end sending a JWT in the Authorization header	Usually                     Off
+
+        Ask yourself one question: "Will the browser attach the login by itself?" If yes, turn it on. If no, you can leave it off.
+        For your project now: keep it off.
+        Turning it on isn't just deleting csrf.disable(). Your POST and PUT requests would be rejected until the client also sends a CSRF token, and a stateless app needs extra setup to issue that token, usually in a cookie. Do that when you build a browser front end that needs it.
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception
     {

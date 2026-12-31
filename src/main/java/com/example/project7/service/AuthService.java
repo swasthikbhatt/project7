@@ -1,5 +1,6 @@
 package com.example.project7.service;
 
+import com.example.project7.dto.ChangePasswordRequest;
 import com.example.project7.dto.RegisterRequest;
 import com.example.project7.entity.Role;
 import com.example.project7.entity.User;
@@ -46,5 +47,66 @@ public class AuthService
         User user = userRepository.findByUsername(username).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         Role adminRole = roleRepository.findByName("ROLE_ADMIN").orElseThrow(() -> new IllegalStateException("ROLE_ADMIN not found"));
         user.getRoles().add(adminRole); // saved automatically when the transaction commits
+    }
+
+    /*
+    Use 400 for	Example
+    Missing required field	No username
+    Failed validation	Password shorter than 8 characters
+    Passwords don't match	new_password and confirm_new_password differ
+    Broken JSON	Missing comma or bracket
+    Wrong data type	/users/abc when the id must be a number
+    A value that breaks your rule	Old password is wrong, or new password is the same as the old one
+
+    Spring returns 400 automatically for broken JSON, wrong types and @Valid failures. You throw it yourself for rules only your code can check, such as the old password.
+
+    When another code fits better:
+
+    Code	Use when	                    Example
+    401	    Not logged in, or wrong login	Wrong Basic Auth password
+    403	    Logged in but not allowed	    A normal user calls an admin URL
+    404	    The thing doesn't exist	        User not found
+    409	    Clashes with existing data	    Username already taken
+    500	    The server's fault	            ROLE_USER missing in the database
+     */
+    @Transactional
+    public void changePassword(String username, ChangePasswordRequest request)
+    {
+        User user = findUser(username);
+
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPassword()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Old password is incorrect"); // 400
+
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password must be different"); // 400
+
+        user.setPassword(passwordEncoder.encode(request.newPassword())); // No need to save it will be saved automatically because of @Transactional.
+    }
+
+    /*
+    Without the property(server.error.include-message=always), you can't tell why it failed:
+        {
+            "status": 404,
+            "error": "Not Found",
+            "path": "/api/admin/users/abc/make-admin"
+        }
+    (Your setup may show "message": "No message available", as in your earlier 400.)
+
+    With the property(server.error.include-message=always), you can:
+        {
+            "status": 404,
+            "error": "Not Found",
+            "message": "User not found",
+            "path": "/api/admin/users/abc/make-admin"
+        }
+     */
+    private User findUser(String username)
+    {
+        return userRepository.findByUsername(username).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found")); // 404
+    }
+
+    private Role findRole(String name)
+    {
+        return roleRepository.findByName(name).orElseThrow(() -> new IllegalStateException(name + " not found"));
     }
 }

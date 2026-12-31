@@ -1,5 +1,6 @@
 package com.example.project7.controller;
 
+import com.example.project7.dto.ChangePasswordRequest;
 import com.example.project7.dto.RegisterRequest;
 import com.example.project7.service.AuthService;
 import jakarta.validation.Valid;
@@ -7,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.Map;
 
 @RestController
@@ -17,6 +17,7 @@ public class AuthController
 {
     private final AuthService authService;
 
+    // http://localhost:8081/api/auth/register (Select no auth in authentication tab)
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, String> register(@Valid @RequestBody RegisterRequest request)
@@ -59,7 +60,7 @@ public class AuthController
          Authorization: Basic am9objpqb2huMTIzNDU=
            │
         1. BasicAuthenticationFilter
-           reads the header, removes "Basic ", decodes Base64
+           reads the header, removes "Basic", decodes Base64
            → "john:john12345" → splits at ":" → "john", "john12345"
            │
         2. Creates an Authentication object (NOT verified yet)
@@ -94,16 +95,25 @@ public class AuthController
            │
         9. Response sent → SecurityContext cleared
      */
+    // http://localhost:8081/api/me  (Select basic auth in authentication tab and give username and password)
     @GetMapping("/me") // any logged-in user
-    public String me(Authentication authentication)
+    public String me(Authentication authentication) // Add the parameter authentication only if the method needs to know who is calling:
     {
         return "Logged in as " + authentication.getName() + " : " + authentication.getAuthorities();
     }
 
-    @GetMapping("/admin/hello") // ROLE_ADMIN only
+    // http://localhost:8081/api/admin/hello
+    @GetMapping("/admin/hello") // ROLE_ADMIN only, Add the parameter authentication only if the method needs to know who is calling:
     public String admin()
     {
         return "Hello admin";
+    }
+
+    // http://localhost:8081/api/admin/adminWithInfo/hello
+    @GetMapping("/admin/adminWithInfo/hello") // ROLE_ADMIN only, Add the parameter authentication only if the method needs to know who is calling:
+    public String adminWithInfo(Authentication authentication)
+    {
+        return "Hello admin -> " + authentication.getName() + " " + authentication.getAuthorities();
     }
 
     /*
@@ -118,10 +128,19 @@ public class AuthController
     John or any normal user	                403 Forbidden
     No credentials or wrong password	    401 Unauthorized
      */
+    // http://localhost:8081/api/admin/users/Suresh Bhat/make-admin
     @PutMapping("/admin/users/{username}/make-admin")
     public Map<String, String> makeAdmin(@PathVariable String username)
     {
         authService.makeAdmin(username);
         return Map.of("message", username + " is now an admin with ROLE_ADMIN authority.");
+    }
+
+    // http://localhost:8081/api/auth/password
+    @PutMapping("/auth/password")
+    public Map<String, String> changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication)
+    {
+        authService.changePassword(authentication.getName(), request);
+        return Map.of("message", "Password changed successfully");
     }
 }

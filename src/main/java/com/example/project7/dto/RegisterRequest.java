@@ -29,8 +29,8 @@ public record RegisterRequest(
 }
 /*
 {
-  "user_name": "Swathi Bhat",
-  "password": "swathi@123",
-  "confirm_password": "swathi@123"
+    "user_name": "Swathi Bhat",
+    "password": "swathi@123",
+    "confirm_password": "swathi@123"
 }
  */
