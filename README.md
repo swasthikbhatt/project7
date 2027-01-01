@@ -1,4 +1,6 @@
-# 𝐩𝐫𝐨𝐣𝐞𝐜𝐭𝟕
+# 𝐩𝐫𝐨𝐣𝐞𝐜𝐭𝟕  
+
+# stateless Basic Auth
 
 ## Generate secret pepper
 (base) swasthikbhat@Swasthiks-MacBook-Air project7 % openssl rand -base64 32  

@@ -8,6 +8,8 @@ import org.springframework.web.util.HtmlUtils;
 
 // Stateless: the server keeps no login session.
 // A browser may still cache the Basic Auth password and resend it automatically.
+// http://localhost:8081/login automatically spring use
+// http://localhost:8081/logout u can use to log out manually
 @RestController
 @RequestMapping("web")
 public class WebController
